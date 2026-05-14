@@ -1,0 +1,90 @@
+# Grafana Helm values
+# Deployed via: helm install grafana grafana/grafana -n monitoring -f values.yaml
+
+replicas: 2
+
+persistence:
+  enabled: true
+  storageClassName: gp3
+  size: 20Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+adminUser: admin
+adminPassword: "${GRAFANA_ADMIN_PASSWORD}"
+
+ingress:
+  enabled: true
+  annotations:
+    kubernetes.io/ingress.class: istio
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - grafana.platform.example.com
+  tls:
+    - secretName: grafana-tls
+      hosts:
+        - grafana.platform.example.com
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-kube-prometheus-prometheus.monitoring:9090
+        access: proxy
+        isDefault: true
+      - name: CloudWatch
+        type: cloudwatch
+        jsonData:
+          authType: default
+          defaultRegion: eu-west-1
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        orgId: 1
+        folder: ""
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+dashboards:
+  default:
+    kubernetes-cluster:
+      gnetId: 7249
+      revision: 1
+      datasource: Prometheus
+    node-exporter:
+      gnetId: 1860
+      revision: 33
+      datasource: Prometheus
+    istio-mesh:
+      gnetId: 7639
+      revision: 1
+      datasource: Prometheus
+    argocd:
+      gnetId: 14584
+      revision: 1
+      datasource: Prometheus
+
+plugins:
+  - grafana-clock-panel
+  - grafana-piechart-panel
+  - grafana-worldmap-panel
+
+sidecar:
+  dashboards:
+    enabled: true
+    searchNamespace: ALL
+  datasources:
+    enabled: true
